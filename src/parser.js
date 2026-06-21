@@ -17,25 +17,48 @@ const NGINX_VAR_MAP = {
 };
 
 function parseFormatString(format) {
-  const regex = format
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/\$remote_addr/g, '(\\S+)')
-    .replace(/\$time_local/g, '\\[([^\\]]+)\\]')
-    .replace(/\$request_method/g, '(\\S+)')
-    .replace(/\$request_uri/g, '(\\S+)')
-    .replace(/\$status/g, '(\\d{3})')
-    .replace(/\$body_bytes_sent/g, '(\\d+|-)')
-    .replace(/\$http_referer/g, '"([^"]*)"')
-    .replace(/\$http_user_agent/g, '"([^"]*)"')
-    .replace(/\$request_time/g, '(?:\\s+(\\d+(?:\\.\\d+)?))?');
+  const VAR_REGEX = /\$[a-zA-Z_]+/g;
+  const varReplacements = {
+    '$remote_addr': { regex: '(\\S+)', field: 'ip' },
+    '$time_local': { regex: '([^\\]]+)', field: 'time' },
+    '$request_method': { regex: '(\\S+)', field: 'method' },
+    '$request_uri': { regex: '(\\S+)', field: 'url' },
+    '$status': { regex: '(\\d{3})', field: 'status' },
+    '$body_bytes_sent': { regex: '(\\d+|-)', field: 'bytes' },
+    '$http_referer': { regex: '([^"]*)', field: 'referer' },
+    '$http_user_agent': { regex: '([^"]*)', field: 'ua' },
+    '$request_time': { regex: '(?:(\\d+(?:\\.\\d+)?))?', field: 'requestTime', optional: true }
+  };
 
+  const placeholderMap = {};
   const fieldOrder = [];
-  const matches = format.match(/\$[a-zA-Z_]+/g) || [];
-  matches.forEach(v => {
-    if (NGINX_VAR_MAP[v]) fieldOrder.push(NGINX_VAR_MAP[v]);
+  let placeholderId = 0;
+  let workingFormat = format;
+
+  workingFormat = workingFormat.replace(VAR_REGEX, (match) => {
+    const v = varReplacements[match];
+    if (v) {
+      if (!v.optional || (v.optional && format.includes(match))) {
+        fieldOrder.push(v.field);
+      }
+      const placeholder = `\x00VAR${placeholderId++}\x00`;
+      placeholderMap[placeholder] = v.regex;
+      return placeholder;
+    } else {
+      const defaultPlaceholder = `\x00VAR${placeholderId++}\x00`;
+      placeholderMap[defaultPlaceholder] = '\\S+';
+      return defaultPlaceholder;
+    }
   });
 
-  return { regex: new RegExp('^' + regex + '.*$'), fieldOrder };
+  workingFormat = workingFormat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  for (const [placeholder, regexStr] of Object.entries(placeholderMap)) {
+    const escapedPlaceholder = placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    workingFormat = workingFormat.replace(new RegExp(escapedPlaceholder, 'g'), regexStr);
+  }
+
+  return { regex: new RegExp('^' + workingFormat), fieldOrder };
 }
 
 function parseTime(timeStr) {

@@ -109,7 +109,12 @@ function parseArgs(argv) {
         args.urlPrefix = argv[++idx] || null;
         break;
       case '--status':
-        args.statusFilter = (argv[++idx] || '').replace(/x/gi, '');
+        const nextArg = argv[idx + 1];
+        if (nextArg && !nextArg.startsWith('--')) {
+          args.statusFilter = (argv[++idx] || '').replace(/x/gi, '');
+        } else {
+          args.topMode = 'status';
+        }
         break;
       case '--hour':
         args.granularity = 'hour';
@@ -143,9 +148,6 @@ function parseArgs(argv) {
         break;
       case '--ua':
         args.topMode = 'ua';
-        break;
-      case '--status':
-        args.topMode = 'status';
         break;
       case '--slow':
         args.topMode = 'slow';
