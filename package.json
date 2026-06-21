@@ -1,0 +1,16 @@
+{
+  "name": "loglens",
+  "version": "1.0.0",
+  "description": "Nginx访问日志分析CLI工具",
+  "main": "loglens.js",
+  "bin": {
+    "loglens": "./loglens.js"
+  },
+  "scripts": {
+    "start": "node loglens.js"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "keywords": ["nginx", "log", "analysis", "cli"]
+}

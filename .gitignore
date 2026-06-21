@@ -1,0 +1,6 @@
+node_modules/
+report*.html
+report*.md
+sessions.json
+.loglens-state.json
+.state-test.json
